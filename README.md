@@ -13,7 +13,10 @@ A cartoon handball game in plain HTML and JavaScript, drawn with **WebGL**, in H
 The game is 7 v 7 on a 40 × 20 m court with real IHF markings, two referees, a crowd and background music.
 - **Players:** every player is a big-headed cartoon hero. Seven of them are real kids (איתן, אמה, אייל, רפל, רוי, כהן, אליה), drawn from their photos. The photos themselves are not stored anywhere.
 - **Teams:** you play as הצרעות, a club from the league, or a national team.
-- **Powers:** one of your kids gets a special power each match.
+- **Powers:** one of your kids gets a special power each match: lightning, fire, muscle, ice, captain, wind or magnet.
+- **Tournament:** 🏆 four teams, everyone plays everyone, with a table and a champion.
+- **Goal celebrations:** each kid who scores gets their own close-up and confetti.
+- **Keeper:** the 🧤 on a kid's card puts that kid in goal.
 
 ## Play
 
@@ -53,6 +56,7 @@ js/court.js         Court geometry in metres (goal area "D", 9 m line, 7 m mark�
 js/render.js        Renderer: WebGL 2 (instanced SDF shapes, one draw call) with a Canvas 2D fallback
 js/toon.js          Cartoon art: hero squads, court, goals, referees, ball (built from 5 primitives)
 js/clubs.js         League clubs and national teams: names, shirt colours, flags/emblems, away kits
+js/cup.js           The tournament: four teams, three rounds, the table
 js/tv.js            TV camera view (like FIFA): perspective court, stands, LED boards, 3D goals
 js/input.js         Keyboard + multi-touch joystick and buttons
 js/audio.js         Synthesised music loop, whistle, ball and crowd sounds (WebAudio, no audio files)
@@ -63,6 +67,7 @@ tests/sim.mjs       Headless AI-vs-AI matches (`npm test`)
 tests/power.mjs     Every power, end to end (`npm test`)
 tests/pass.mjs      The pass magnet (`npm test`)
 tests/lineup.mjs    Picking the players (`npm test`)
+tests/cup.mjs       The tournament table (`npm test`)
 tests/e2e.mjs       Playwright phone test of the real game, in sections
 tests/run-e2e.mjs   Runs the e2e sections in parallel (`npm run e2e`)
 tools/stamp.mjs     Deploy-time versioning of every file URL

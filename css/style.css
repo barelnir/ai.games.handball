@@ -273,6 +273,23 @@ body:not(.touch) #stick { display: none; }
   .lu-card { width: 92px; padding: 4px; }
   .pick-panel { gap: 6px; }
 }
+/* the tournament: the table and the next match */
+.cup-panel { max-width: 560px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 16px 18px; display: grid; gap: 8px; }
+.cup-say { margin: 0; text-align: center; font-size: 17px; font-weight: 800; color: var(--hornet); }
+.cup-table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.cup-table th { font-size: 12px; font-weight: 700; color: var(--muted); padding: 2px 4px; }
+.cup-table td { padding: 5px 4px; border-top: 1px solid var(--line); text-align: center; font-weight: 700; }
+.cup-table td.team { text-align: start; font-weight: 900; }
+.cup-table td.team i { display: inline-block; width: 10px; height: 14px; border-radius: 2px; margin-inline-end: 6px; vertical-align: -2px; }
+.cup-table td.pts { font-weight: 900; color: var(--hornet); }
+.cup-table tr.me td { background: rgba(255, 210, 63, 0.14); }
+.cup-foot { justify-content: center; }
+#cupPlay { padding: 10px 22px; font-size: 21px; }
+@media (max-height: 430px) {
+  .cup-panel { padding: 10px 14px; gap: 4px; }
+  .cup-panel h2 { font-size: 24px; }
+  .cup-table td { padding: 3px 4px; }
+}
 /* home: "play again" with last time's setup */
 .again { display: grid; gap: 4px; justify-items: center; margin-bottom: 12px; padding: 12px 34px; }
 .again small { font: 800 16px/1.2 var(--display); text-transform: none; }

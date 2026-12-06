@@ -15,14 +15,15 @@ The owner is handing the project to **Eitan Barel** (one of the kids in the game
   - `tests/power.mjs`: every power.
   - `tests/pass.mjs`: the pass magnet.
   - `tests/lineup.mjs`: line-ups and no duplicate heroes.
+  - `tests/cup.mjs`: the tournament table.
 - **Browser tests:** `npm run e2e`, about 2 min.
   - The real game runs in headless Chromium as an 844×390 phone, with real CDP touch events.
-  - The 11 sections run in parallel, 3 at a time, through `tests/run-e2e.mjs`.
+  - The 14 sections run in parallel, 3 at a time, through `tests/run-e2e.mjs`.
   - `ONLY=flow,kids` runs some sections, and `JOBS=n` sets the parallelism.
   - `E2E_DPR=2` gives sharper screenshots but runs slower.
   - Screenshots go to `test-results/`, which is git-ignored. Look at them after UI changes.
 - **Serial run:** `npm run e2e:serial` runs one process, which is easier to debug.
-- **Playwright:** in the cloud container it is at `/opt/node-tools/node_modules/playwright`, and Chromium is at `/opt/pw-browsers/chromium-1194/...`. `tests/e2e.mjs` finds both.
+- **Playwright:** in the cloud container it is at `/opt/node-tools/node_modules/playwright`, and Chromium is at `/opt/pw-browsers/chromium-<version>/...` (the version changes; `tests/e2e.mjs` finds any). The tests turn off real fullscreen, and wait 0.6 s between a touch and the next tap (newer Chromium joins quicker taps into a double tap).
 
 ## Rules
 1. **Test before every push to `main`.** Run `npm test` and `npm run e2e`. Never push red. Pushing to `main` deploys the site: the `.github/workflows/pages.yml` workflow runs `npm test`, then `tools/stamp.mjs <sha>`, then Pages.
@@ -32,7 +33,7 @@ The owner is handing the project to **Eitan Barel** (one of the kids in the game
    - Hebrew only; an e2e check fails on Latin letters in the in-game labels.
    - The word "נבחרת" is used only for national teams. The text "הנבחרת של" must not appear anywhere; the e2e test checks this.
    - The kid is spelled **רפל**, not "רפאל".
-5. **Keep the flow simple.** It was decided with a UX/PM review and the parent; see `docs/HISTORY.md`. The flow is: home → team → which kids play → match, which is 3 taps. The power kid and the power are drawn at kick-off. Don't bring back the captain picker, the power picker or the position editor without being asked.
+5. **Keep the flow simple.** (The tournament has its own home button: 🏆 → team → kids → table → match. The 🧤 on a kid card is optional.) It was decided with a UX/PM review and the parent; see `docs/HISTORY.md`. The flow is: home → team → which kids play → match, which is 3 taps. The power kid and the power are drawn at kick-off. Don't bring back the captain picker, the power picker or the position editor without being asked.
 6. **Official club logos are not bundled.** Club emblems are our own shields (`drawCrest` in `js/toon.js`); national teams wear their flags (`drawFlag`). See `docs/ROADMAP.md` for adding real logos.
 7. **Explain to the user in Hebrew** what changed and how it was tested. The site updates itself: within about a minute of the deploy the game reloads on the home screen (never in a match), so there is no need to close and reopen it. A phone that is showing a match gets the new version the next time it goes back to the home screen.
 
@@ -54,6 +55,7 @@ The owner is handing the project to **Eitan Barel** (one of the kids in the game
   - `js/toon.js` and `js/heroes.js` draw everything from those primitives.
 - **Data:**
   - `js/clubs.js`: teams, kits, away kits, and opponent groups.
+  - `js/cup.js`: the tournament (rounds, results, table); saved in `settings.cup`.
   - `js/heroes.js`: kid profiles and power templates.
   - `js/powers.js`: power logic.
 

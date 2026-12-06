@@ -45,7 +45,7 @@ index.html ── js/main.js ─┬─ js/game.js ──┬─ js/court.js     c
 - **Ice** freezes the rivals (3 s; only 1.5 s when the computer freezes you).
 
 ## Powers: `js/powers.js` and `js/heroes.js`
-- **Templates:** `TEMPLATES` in `heroes.js` (`lightning`, `fire`, `muscle`, `ice`, `captain`) give each power:
+- **Templates:** `TEMPLATES` in `heroes.js` (`lightning`, `fire`, `muscle`, `ice`, `captain`, `wind`, `magnet`) give each power:
   - its look: costume, colours, ball kind, close-up text;
   - its `fx`: `speed`, `aim`, `unblockable`, `freezeKeeper`, `keeperSave`, `freezeTeam`, `teamSpeed`/`teamTime`.
 - **`PowerSystem`:**
@@ -55,6 +55,20 @@ index.html ── js/main.js ─┬─ js/game.js ──┬─ js/court.js     c
 - **Kids:** `PROFILES` in `heroes.js` hold the kids' looks: skin, hair colours, `style` (swoop, long, fringe or side), glasses, freckles, mouth, earrings, and their signature `power`.
 - **Close-up:** `drawPortrait()` draws the big POWER close-up.
 - **On the court:** `heroFromProfile()` and `kidHero()` turn a profile into an in-game hero.
+
+- **Wind** (`fx.blowAway`): rivals within that many metres of the carrier get `p.blown` and fly away for 0.8 s (0.45 s when the computer blows your team).
+- **Magnet** (`fx.teamCatch`, `fx.teamIntercept`): for 8 s the team's players have bigger `catchRadius` and `intercept` modifiers.
+
+## Goal celebrations
+- `game.goal()` emits `{ type: 'goal', scorer }`. When the scorer's hero is a kid (`hero.kid`), `main.js` sets `party`: for 1.9 s `renderParty()` draws the kid's close-up in their own power's costume with `drawParty()` confetti (`PARTY` in `heroes.js`: each kid's line and confetti kind). The banner moves to the bottom (`body.party`).
+
+## The tournament: `js/cup.js`
+- `newCup(team, pool)`: your team and three drawn from the pool (הצרעות: הצפעונים and two clubs). `ROUNDS`: everyone meets everyone once; you play in every round.
+- `recordRound(cup, mine, theirs)` adds your result and a quick score for the round's other match. `table(cup)`: points (win 2, draw 1), then goal difference, then goals.
+- `main.js`: the home button "🏆 טורניר" (or "ממשיכים בטורניר"), `startCup()`, `showCup()` (mode `cup`). A cup match has `setup.cup`; at full time `showBreak()` records it once and "🏆 לטבלה" goes back to the table. The cup is saved in `settings.cup`.
+
+## The keeper glove
+- A 🧤 on each kid card sets `settings.keeper`. `autoLineup(friends, keeper)` puts that kid in goal; the power kid is drawn from the other kids.
 
 ## Drawing: `js/render.js`, `js/toon.js`, `js/tv.js`
 **The renderer** (`createRenderer(canvas, { preferGL })`) has one API with two backends:

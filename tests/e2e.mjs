@@ -28,7 +28,16 @@ const server = http.createServer((req, res) => {
 });
 await new Promise((r) => server.listen(0, r));
 const url = `http://localhost:${server.address().port}/index.html`;
-const exe = process.env.CHROMIUM || (fs.existsSync('/opt/pw-browsers/chromium-1194/chrome-linux/chrome') ? '/opt/pw-browsers/chromium-1194/chrome-linux/chrome' : undefined);
+// the cloud container's Chromium (its version changes: look for any)
+const findChromium = () => {
+  try {
+    for (const d of fs.readdirSync('/opt/pw-browsers').filter((d) => /^chromium-\d+$/.test(d)).sort().reverse()) {
+      for (const sub of ['chrome-linux64/chrome', 'chrome-linux/chrome']) if (fs.existsSync(`/opt/pw-browsers/${d}/${sub}`)) return `/opt/pw-browsers/${d}/${sub}`;
+    }
+  } catch {}
+  return undefined;
+};
+const exe = process.env.CHROMIUM || findChromium();
 const browser = await pw.chromium.launch({ executablePath: exe, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 
 let failed = 0, passed = 0;
@@ -45,6 +54,8 @@ const ready = (page) => page.waitForFunction(() => window.handball && handball.g
 // ---------------------------------------------------------------- phone helpers (real touches)
 async function phone(opts = {}) {
   const page = await browser.newPage({ viewport: { width: 844, height: 390 }, deviceScaleFactor: DPR, hasTouch: true, isMobile: true, ...opts });
+  // no real fullscreen in tests (newer Chromium really goes fullscreen, and then the window can't be resized)
+  await page.addInitScript(() => { Element.prototype.requestFullscreen = () => Promise.reject(new Error('no fullscreen in tests')); });
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => { if (m.type() === 'error' && !/favicon|404|fonts\.g/.test(m.text())) errors.push(m.text()); });
@@ -234,7 +245,7 @@ await run('control', async () => {
   await t.down(1, c.x, c.y); await t.move(1, c.x, c.y - 50);
   await G(page, () => document.querySelector('#btnPause').click());
   await t.up(1);
-  await wait(page, 200);
+  await wait(page, 600); // (newer Chromium takes a second tap within ~0.35 s as part of a double tap)
   await t.tapEl('#resume');
   await waitGame(page, 0.5); // game time: a slow machine draws few frames in half a second
   m = await me(page);
@@ -524,6 +535,56 @@ await run('match', async () => {
   await page.waitForFunction(() => handball.mode === 'play' && handball.game.clock < 5, null, { timeout: 10000 });
   check(await G(page, () => handball.game.teams.map((x) => x.kit.he).join()) === before, '"עוד משחק!" plays the same match again');
   check(errors.length === 0, 'no page errors (match)', errors.slice(0, 2).join(' | '));
+  await page.close();
+});
+
+// ---------------------------------------------------------------- the tournament
+await run('cup', async () => {
+  const P = await phone();
+  const { page, t, errors } = P;
+  await page.goto(url); await ready(page);
+  await t.tapEl('#cupBtn'); await wait(page, 300);
+  check(await page.isVisible('#stepTeam'), 'tournament: first pick your team');
+  await t.tapEl('#teamCards .lu-card:has-text("א.כ. נס ציונה")'); await wait(page, 300);
+  check(!(await page.isVisible('#oppChip')) && (await page.textContent('#go')).includes('טורניר'), 'no opponent to pick: the tournament draws them');
+  await t.tapEl('#go'); await wait(page, 300);
+  check(await page.isVisible('#cup'), 'the tournament table');
+  let rows = await page.locator('#cupTable tr').count();
+  const teams = await page.locator('#cupTable td.team').allTextContents();
+  check(rows === 5 && teams.includes('א.כ. נס ציונה') && !teams.some((x) => /ישראל|ספרד|הצרעות/.test(x)), 'four clubs of the league, yours too', teams.join(' | '));
+  await page.screenshot({ path: `${out}/70-cup-start.png` });
+  const ff = (until) => G(page, (u) => { const g = handball.game; for (let i = 0; i < 60 * 700 && g.state !== u; i++) { g.step(1 / 60); g.events.length = 0; } return g.state; }, until);
+  for (let r = 1; r <= 3; r++) {
+    const opp = await G(page, () => { const c = handball.cup; return c.teams[[1, 2, 3][c.round]]; });
+    await t.tapEl('#cupPlay');
+    await page.waitForFunction(() => handball.mode === 'play', null, { timeout: 10000 });
+    check(await G(page, () => handball.setup.opponent) === opp && await G(page, () => handball.setup.team) === 'nes-ziona', `match ${r}: against the next team on the list`, opp);
+    await ff('halftime');
+    await page.waitForSelector('#break', { state: 'visible', timeout: 10000 });
+    await t.tapEl('#brNext');
+    await page.waitForFunction(() => handball.mode === 'play' && handball.game.half === 2, null, { timeout: 10000 });
+    if (r === 1) await G(page, () => { handball.game.teams[0].score = 9; handball.game.teams[1].score = 0; }); // a win for sure
+    await ff('fulltime');
+    await page.waitForSelector('#break', { state: 'visible', timeout: 10000 });
+    check((await page.textContent('#brNext')).includes('לטבלה') && !(await page.isVisible('#brNewOpp')), `match ${r}: then back to the table`);
+    await t.tapEl('#brNext'); await wait(page, 300);
+    const c = await G(page, () => handball.cup);
+    const played = await page.locator('#cupTable tr td:nth-child(3)').allTextContents();
+    check(c.round === r && played.every((x) => x === String(r)), `after match ${r}: every team played ${r}`, played.join(','));
+    if (r === 1) {
+      const me = await page.locator('#cupTable tr.me td').allTextContents();
+      check(me[3] === '1' && me[7] === '2' && /^9:/.test(me[6]), 'a win: 2 points and the goals on your row', me.join(' · '));
+      // leave and come back later
+      await t.tapEl('#cupBack'); await wait(page, 300);
+      await page.reload(); await ready(page);
+      check((await page.textContent('#cupBtn')).includes('ממשיכים'), 'the home screen: continue the tournament', await page.textContent('#cupBtn'));
+      await t.tapEl('#cupBtn'); await wait(page, 300);
+      check(await page.isVisible('#cup'), 'back to the table');
+    }
+  }
+  check(/אלופ/.test(await page.textContent('#cupSay')) && (await page.textContent('#cupPlay')).includes('טורניר חדש'), 'after three matches: a champion', await page.textContent('#cupSay'));
+  await page.screenshot({ path: `${out}/71-cup-end.png` });
+  check(errors.length === 0, 'no errors in the tournament', errors.join(' | '));
   await page.close();
 });
 

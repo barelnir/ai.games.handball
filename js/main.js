@@ -9,7 +9,8 @@ import { Sound } from './audio.js';
 import { POWERS_ENABLED, ENERGY_MAX } from './powers.js';
 import { PROFILES, TEMPLATES, profileById, drawPortrait, kidHero, partyOf, drawParty } from './heroes.js';
 import { TVCam, makeFloor, renderTV } from './tv.js';
-import { ALL_TEAMS, HORNETS, teamById, opponentsOf, matchKits } from './clubs.js';
+import { ALL_TEAMS, HORNETS, CLUBS, teamById, opponentsOf, matchKits } from './clubs.js';
+import { newCup, recordRound, table as cupTable, isDone as cupDone, opponentNow } from './cup.js';
 
 const $ = (s) => document.querySelector(s);
 const STEP = 1 / 60;
@@ -43,7 +44,8 @@ const save = () => { try { localStorage.setItem('handball8', JSON.stringify(sett
 
 let R = null;
 let game = null;
-let mode = 'menu';           // menu | play | paused | break
+let mode = 'menu';           // menu | pick | cup | play | paused | break
+const inMenus = () => mode === 'menu' || mode === 'pick' || mode === 'cup';
 let acc = 0, last = 0, now = 0;
 let excite = 0;
 const cam = { x: W / 2, y: H / 2, ppm: 20 };
@@ -100,7 +102,7 @@ function blockPageZoom() {
   let lastTap = 0;
   document.addEventListener('touchend', (e) => {
     const now = Date.now();
-    if (now - lastTap < 350 && !e.target.closest('.seg, #menu button, .screen button, .corner button')) e.preventDefault();
+    if (now - lastTap < 350 && e.cancelable && !e.target.closest('.seg, #menu button, .screen button, .corner button')) e.preventDefault();
     lastTap = now;
   }, { passive: false });
 }
@@ -211,7 +213,7 @@ function buildPick() {
     return { pr, el, r: createRenderer(el.querySelector('canvas'), { preferGL: false }) };
   });
   $('#oppChip').addEventListener('click', () => { if (settings.team !== 'hornets') { rollOpponent(); syncKids(); } });
-  $('#go').addEventListener('click', () => newMatch());
+  $('#go').addEventListener('click', () => (pick.cup ? startCup() : newMatch()));
   $('#pickBack').addEventListener('click', goBack);
 }
 function syncTeams() {
@@ -234,6 +236,9 @@ function syncKids() {
     k.el.querySelector('small').textContent = gk ? '🧤 שוער' : on ? '✓ משחק' : '＋ להוסיף';
   }
   $('#kidHint').textContent = '🎲 בתחילת המשחק נגריל מי מקבל כוח מיוחד · 🧤 הופך ילד לשוער';
+  // a tournament draws its own opponents
+  $('#oppChip').hidden = !!pick.cup;
+  $('#go').textContent = pick.cup ? '🏆 מתחילים טורניר' : 'יאללה, משחקים!';
   const withKid = settings.oppKid ? ` · עם ${profileById(settings.oppKid).nameHe}` : '';
   const oc = $('#oppChip');
   oc.textContent = `נגד ${opp.he}${withKid}` + (settings.team === 'hornets' ? '' : ' 🔀');
@@ -273,6 +278,7 @@ function renderPick() {
 // Back: kids -> team -> menu; in a match it pauses.
 function goBack() {
   if (mode === 'pick') { if (pick.step === 'kids') showPick('team'); else toMenu(); }
+  else if (mode === 'cup') toMenu();
   else if (mode === 'play') setMode('paused');
   else if (mode === 'paused') setMode('play');
   else if (mode === 'break') toMenu();
@@ -286,18 +292,19 @@ function startDemo() {
 
 // The setup of the current match, kept for "מתחילים מחדש" and "עוד משחק!".
 let setup = null;
-function newMatch() {
+function newMatch(cup = null) {
   cleanSettings();
   // the power kid plays centre back, so it is never the keeper (unless the keeper is the only kid)
   const field = settings.players.filter((k) => k !== settings.keeper);
   const keeper = field.length ? settings.keeper : null;
   const captain = draw(field.length ? field : settings.players), friends = settings.players.filter((k) => k !== captain);
   setup = {
-    team: settings.team, opponent: settings.opponent, oppKid: settings.oppKid,
+    team: cup ? settings.cup.team : settings.team, opponent: cup ? cup.opponent : settings.opponent, oppKid: cup ? null : settings.oppKid, cup: !!cup,
     captain, friends, keeper, lineup: autoLineup(friends, keeper),
     power: draw(POWER_KEYS), oppPower: draw(POWER_KEYS),
   };
-  settings.played = true; save();
+  if (!cup) settings.played = true;
+  save();
   goFullscreen();
   startMatch();
 }
@@ -349,6 +356,8 @@ function syncHome() {
   $('#againBox').hidden = !back;
   $('#play').textContent = back ? 'משחק חדש' : 'יאללה, משחקים!';
   $('#play').className = back ? 'ghost' : 'cta';
+  const c = settings.cup;
+  $('#cupBtn').textContent = c && !cupDone(c) ? `🏆 ממשיכים בטורניר (משחק ${c.round + 1})` : '🏆 טורניר';
   if (back) {
     $('#againSub').textContent = `${teamOfSettings().short} נגד ${teamById(settings.opponent).short} · ${settings.players.map((k) => profileById(k).nameHe).join(', ')}`;
   }
@@ -359,9 +368,10 @@ function setMode(m) {
   input.reset();
   $('#menu').hidden = m !== 'menu';
   $('#pick').hidden = m !== 'pick';
+  $('#cup').hidden = m !== 'cup';
   $('#pause').hidden = m !== 'paused';
   $('#break').hidden = m !== 'break';
-  $('#hud').hidden = m === 'menu' || m === 'pick';
+  $('#hud').hidden = m === 'menu' || m === 'pick' || m === 'cup';
   $('#touch').hidden = m !== 'play';
   if (m !== 'menu') { $('#rules').hidden = true; $('#settings').hidden = true; }
   resize();
@@ -392,7 +402,25 @@ function bindUI() {
     });
     sync();
   });
-  $('#play').addEventListener('click', () => { sound.unlock(); showPick('team'); });
+  $('#play').addEventListener('click', () => { sound.unlock(); pick.cup = false; showPick('team'); });
+  $('#cupBtn').addEventListener('click', () => {
+    sound.unlock();
+    if (settings.cup && !cupDone(settings.cup)) showCup();
+    else { pick.cup = true; showPick('team'); }
+  });
+  $('#cupBack').addEventListener('click', toMenu);
+  $('#cupPlay').addEventListener('click', () => {
+    const c = settings.cup;
+    if (!c || cupDone(c)) { pick.cup = true; showPick('team'); }
+    else newMatch({ opponent: opponentNow(c) });
+  });
+  // a new tournament throws away the one in progress: the button asks for a second tap first
+  let sure = 0;
+  $('#cupNew').addEventListener('click', () => {
+    const c = settings.cup;
+    if (c && !cupDone(c) && Date.now() - sure > 3000) { sure = Date.now(); $('#cupNew').textContent = 'בטוח? עוד לחיצה'; return; }
+    sure = 0; pick.cup = true; showPick('team');
+  });
   $('#again').addEventListener('click', () => { sound.unlock(); newMatch(); });
   $('#openSettings').addEventListener('click', () => { $('#settings').hidden = false; });
   $('#openRules').addEventListener('click', () => { $('#rules').hidden = false; });
@@ -406,6 +434,7 @@ function bindUI() {
   $('#brMenu').addEventListener('click', toMenu);
   $('#brNext').addEventListener('click', () => {
     if (game.state === 'halftime') { game.startSecondHalf(); setMode('play'); }
+    else if (setup && setup.cup) showCup();
     else startMatch();
   });
   $('#brNewOpp').addEventListener('click', newOpponent);
@@ -496,7 +525,7 @@ function frame(t) {
   const dt = Math.min(0.1, (t - last) / 1000 || 0);
   last = t;
   now += dt;
-  const demo = mode === 'menu' || mode === 'pick';
+  const demo = inMenus();
   if (mode === 'play' || demo) {
     if (mode === 'play') input.read();
     acc += dt;
@@ -516,7 +545,7 @@ function frame(t) {
   document.body.classList.toggle('party', !!party);
   updateCamera(dt);
   render();
-  if (mode !== 'menu' && mode !== 'pick') updateHUD();
+  if (!inMenus()) updateHUD();
 }
 
 function handleEvents() {
@@ -563,7 +592,7 @@ function updateCamera(dt) {
   const c = R.canvas;
   if (isTV()) {
     let tx = W / 2, ty = CY;
-    if (mode !== 'menu' && mode !== 'pick') {
+    if (!inMenus()) {
       const b = game.ball, r = b.owner || b;
       tx = r.x + (game.teams[game.poss].defX === 0 ? 1 : -1) * 2.5; ty = r.y;
     }
@@ -571,7 +600,7 @@ function updateCamera(dt) {
     return;
   }
   let ppm, tx, ty;
-  if (mode === 'menu' || mode === 'pick') {
+  if (inMenus()) {
     ppm = Math.min(c.width / 50, c.height / 27);
     tx = W / 2 - (c.width / ppm) * 0.12; ty = H / 2;
   } else {
@@ -586,7 +615,7 @@ function updateCamera(dt) {
   const minX = -4.5, maxX = W + 4.5, minY = -4, maxY = H + 3.5;
   tx = hw * 2 >= maxX - minX ? W / 2 : Math.min(Math.max(tx, minX + hw), maxX - hw);
   ty = hh * 2 >= maxY - minY ? H / 2 : Math.min(Math.max(ty, minY + hh), maxY - hh);
-  const k = mode === 'menu' || mode === 'pick' ? 1 : 1 - Math.exp(-dt * 4.5);
+  const k = inMenus() ? 1 : 1 - Math.exp(-dt * 4.5);
   cam.x += (tx - cam.x) * k; cam.y += (ty - cam.y) * k; cam.ppm = ppm;
 }
 
@@ -597,7 +626,7 @@ const trail = [];
 function render() {
   const g = game, b = g.ball;
   if (party && !inMenusOrBreak()) { renderParty(); return; }
-  if (g.splash > 0 && mode !== 'menu' && mode !== 'pick') { renderSplash(g.splash); return; }
+  if (g.splash > 0 && !inMenus()) { renderSplash(g.splash); return; }
   if (b.power && !b.owner && b.state !== 'dead') {
     trail.push({ x: b.x, y: b.y, z: b.z });
     if (trail.length > 26) trail.shift();
@@ -660,7 +689,7 @@ function render() {
 // A kid's goal celebration: the kid in close-up (in their own power's costume), with their confetti.
 let party = null;
 const PARTY_LEN = 1.9;
-const inMenusOrBreak = () => mode === 'menu' || mode === 'pick' || mode === 'break';
+const inMenusOrBreak = () => inMenus() || mode === 'break';
 function renderParty() {
   const c = R.canvas, k = party.t / PARTY_LEN;
   R.begin(0, -0.75, (c.height / 5.4) * Math.min(1, 0.6 + party.t * 2.5), T.TP.clear);
@@ -768,16 +797,53 @@ function showBreak() {
   $('#brScore').textContent = `${a.score} : ${z.score}`;
   const rows = [['שערים', 'goals'], ['זריקות', 'shots'], ['הצלות', 'saves'], ['חטיפות', 'steals'], ['עבירות', 'fouls'], ['2 דקות', 'suspensions']];
   $('#brStats').innerHTML = rows.map(([l, k]) => `<tr><td>${a.stats[k]}</td><td>${l}</td><td>${z.stats[k]}</td></tr>`).join('');
-  $('#brNext').textContent = half ? 'למחצית השנייה' : 'עוד משחק!';
+  $('#brNext').textContent = half ? 'למחצית השנייה' : setup && setup.cup ? '🏆 לטבלה' : 'עוד משחק!';
   // a new opponent only after the match, and not for הצרעות (they always meet הצפעונים)
-  $('#brNewOpp').hidden = half || !setup || setup.team === 'hornets';
+  $('#brNewOpp').hidden = half || !setup || setup.team === 'hornets' || setup.cup;
+  // a tournament match counts once, when it ends
+  if (!half && setup && setup.cup && !setup.counted && settings.cup && !cupDone(settings.cup)) {
+    setup.counted = true;
+    recordRound(settings.cup, a.score, z.score);
+    save();
+  }
   setMode('break');
+}
+
+// ------------------------------------------------------------------ the tournament (js/cup.js)
+function startCup() {
+  cleanSettings();
+  const pool = settings.team === 'hornets'
+    ? ['vipers', ...CLUBS.map((c) => c.id).sort(() => Math.random() - 0.5).slice(0, 2)] // הצרעות, הצפעונים and two clubs
+    : opponentsOf(settings.team).map((t) => t.id);
+  settings.cup = newCup(settings.team, pool);
+  save();
+  showCup();
+}
+function showCup() {
+  const c = settings.cup;
+  if (!c) { toMenu(); return; }
+  const done = cupDone(c), rows = cupTable(c), kits = c.teams.map((id) => kitsFor(id, c.teams.find((x) => x !== id))[0]);
+  $('#cupTitle').textContent = `טורניר ${teamById(c.team).he}`;
+  const champ = teamById(rows[0].id);
+  $('#cupSay').textContent = done
+    ? (rows[0].i === 0 ? '🏆 אתם האלופים!' : `🏆 ${champ.he} אלופי הטורניר`)
+    : c.round === 0 ? 'כל קבוצה משחקת נגד כל קבוצה. ניצחון = 2 נקודות, תיקו = נקודה' : `אחרי ${c.round} משחקים מתוך 3`;
+  $('#cupTable').innerHTML = '<tr><th>#</th><th>קבוצה</th><th>מש׳</th><th>נ׳</th><th>ת׳</th><th>ה׳</th><th>שערים</th><th>נק׳</th></tr>' + rows.map((r, n) =>
+    `<tr class="${r.i === 0 ? 'me' : ''}"><td>${done && n === 0 ? '🏆' : n + 1}</td><td class="team"><i style="background:${kits[r.i].shirt}"></i>${teamById(r.id).he}</td>` +
+    `<td>${r.played}</td><td>${r.won}</td><td>${r.drawn}</td><td>${r.lost}</td><td dir="ltr">${r.gf}:${r.ga}</td><td class="pts">${r.pts}</td></tr>`).join('');
+  const opp = opponentNow(c);
+  $('#cupPlay').textContent = done ? '🏆 טורניר חדש' : `למשחק ${c.round + 1}: נגד ${teamById(opp).he}`;
+  $('#cupNew').hidden = done;
+  $('#cupNew').textContent = 'טורניר חדש';
+  if (mode === 'play' || mode === 'break') startDemo();
+  setMode('cup');
 }
 
 // Read-only handle for automated tests (tests/e2e.mjs).
 // for tests: look at the game, and replay the current match with some choices fixed (e.g. the power)
 window.handball = { get game() { return game; }, get mode() { return mode; }, get setup() { return setup; }, input,
   get party() { return party && { kid: party.pr.id, fx: party.fx }; },
+  get cup() { return settings.cup; },
   replayWith(o) { Object.assign(setup, o); if (o.friends) setup.lineup = autoLineup(setup.friends, setup.keeper); startMatch(); } };
 
 boot();
