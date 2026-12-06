@@ -1069,7 +1069,7 @@ export class Game {
     const scorer = b.state === 'shot' && b.shooter && b.shooter.team === t.idx ? b.shooter : b.last && b.last.team === t.idx ? b.last : null;
     this.say('גול!', scorer ? heName(scorer) : t.kit.he, 2.2, 'goal');
     this.signal = { type: 'goal', t: 1.6 };
-    this.emit({ type: 'goal', team: t.idx });
+    this.emit({ type: 'goal', team: t.idx, scorer: scorer ? scorer.id : -1 });
     this.emit({ type: 'whistle', n: 1 });
     b.state = 'dead'; b.owner = null; b.vx = b.vy = b.vz = 0;
     b.x = gx - s * 0.6; b.z = 0.2;

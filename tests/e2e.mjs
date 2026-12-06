@@ -527,6 +527,37 @@ await run('match', async () => {
   await page.close();
 });
 
+// ---------------------------------------------------------------- goal celebrations: each kid their own
+await run('party', async () => {
+  const P = await phone();
+  const { page, errors } = P;
+  const score = (team, role) => G(page, ([team, role]) => {
+    const g = handball.game, c = g.teams[team].players.find((p) => p.role === role);
+    g.ball.state = 'shot'; g.ball.shooter = c; g.goal(g.teams[1 - team].defX);
+    return c.hero.nameHe;
+  }, [team, role]);
+  for (const [i, kid] of ['eitan', 'roy', 'eliya'].entries()) {
+    await startMatch(P, null, null);
+    await G(page, (k) => handball.replayWith({ captain: k, friends: [] }), kid);
+    await page.waitForFunction(() => handball.mode === 'play', null, { timeout: 10000 });
+    const who = await score(0, 'CB');
+    await page.waitForFunction(() => handball.party, null, { timeout: 5000 }).catch(() => {});
+    const p = await G(page, () => ({ party: handball.party, sub: handball.game.msg && handball.game.msg.sub }));
+    check(p.party && p.party.kid === kid && p.sub && p.sub.includes(who), `${who} scores: their own celebration`, `${p.party && p.party.fx} · ${p.sub}`);
+    await wait(page, 500);
+    await page.screenshot({ path: `${out}/55-party-${kid}.png` });
+    if (i === 0) {
+      await page.waitForFunction(() => !handball.party, null, { timeout: 10000 });
+      check(true, 'the celebration ends by itself');
+      await score(1, 'CB'); // ארס of the Vipers is not one of the kids
+      await wait(page, 300);
+      check(!(await G(page, () => handball.party)), 'a cartoon hero\'s goal: no kid celebration');
+    }
+  }
+  check(errors.length === 0, 'no errors in celebrations', errors.join(' | '));
+  await page.close();
+});
+
 // ---------------------------------------------------------------- the glove: a kid in goal
 await run('keeper', async () => {
   const P = await phone();

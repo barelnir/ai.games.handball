@@ -53,6 +53,58 @@ export const PROFILES = [
 ];
 export const profileById = (id) => PROFILES.find((p) => p.id === id) || PROFILES[0];
 
+// Each kid's own goal celebration: a line for the banner and what fills the screen around them.
+export const PARTY = {
+  eitan: { text: 'איתן מתחשמל!', fx: 'bolts' },
+  emma: { text: 'אמה רוקדת!', fx: 'hearts' },
+  eyal: { text: 'אייל מקפיא את השער!', fx: 'snow' },
+  rafael: { text: 'רפל הקפטן חוגג!', fx: 'stars' },
+  roy: { text: 'רוי עושה ריקוד!', fx: 'notes' },
+  cohen: { text: 'כהן מראה שרירים!', fx: 'rays' },
+  eliya: { text: 'אליה בוער!', fx: 'flames' },
+};
+export const partyOf = (id) => PARTY[id] || { text: 'גול!', fx: 'stars' };
+
+// Confetti of a celebration, in the close-up's coordinates (see drawPortrait); k = 0..1 through it.
+export function drawParty(R, fx, t, k) {
+  for (let i = 0; i < 26; i++) {
+    const sx = ((i * 0.618) % 1) * 7 - 3.5, sp = 0.8 + (i % 5) * 0.25;
+    const fall = ((t * sp + i * 0.37) % 1);
+    const x = sx + Math.sin(t * 2 + i) * 0.2, y = fx === 'flames' || fx === 'rays' ? 1.6 - fall * 5 : -3.4 + fall * 5;
+    const a = Math.round(Math.min(1, k * 4, (1 - k) * 4) * 10) / 10;
+    if (a <= 0) continue;
+    const s = 0.12 + (i % 3) * 0.05;
+    if (fx === 'hearts') {
+      const c = col(i % 2 ? '#ff5a8a' : '#ffb3c8', a);
+      R.ellipse(x - s * 0.5, y, s * 0.6, s * 0.6, c); R.ellipse(x + s * 0.5, y, s * 0.6, s * 0.6, c);
+      R.tri(x - s * 1.05, y + s * 0.15, x + s * 1.05, y + s * 0.15, x, y + s * 1.3, c);
+    } else if (fx === 'snow') {
+      snowflake(R, x, y, s * 1.2, col('#ffffff', a));
+    } else if (fx === 'bolts') {
+      const c = col(i % 2 ? '#7fe7ff' : '#ffffff', a);
+      R.tri(x + s * 0.3, y - s * 1.4, x - s * 0.7, y + s * 0.1, x + s * 0.05, y + s * 0.1, c);
+      R.tri(x - s * 0.3, y + s * 1.4, x + s * 0.7, y - s * 0.1, x - s * 0.05, y - s * 0.1, c);
+    } else if (fx === 'notes') {
+      const c = col(['#ffd23f', '#7fe7ff', '#ff7ab8'][i % 3], a);
+      R.ellipse(x, y + s, s * 0.6, s * 0.45, c);
+      R.line(x + s * 0.5, y + s, x + s * 0.5, y - s * 0.9, s * 0.18, c);
+      R.line(x + s * 0.5, y - s * 0.9, x + s * 1.1, y - s * 0.5, s * 0.18, c);
+    } else if (fx === 'rays') {
+      const c = col(i % 2 ? '#ffd23f' : '#fff3b0', a);
+      R.tri(x, y - s * 1.2, x - s * 0.9, y + s * 0.7, x + s * 0.9, y + s * 0.7, c);
+      R.tri(x, y + s * 1.0, x - s * 0.9, y - s * 0.5, x + s * 0.9, y - s * 0.5, c);
+    } else if (fx === 'flames') {
+      const c = col(i % 2 ? '#ff7a1a' : '#ffd23f', a);
+      R.ellipse(x, y, s * 0.6, s * 0.6, c);
+      R.tri(x - s * 0.6, y, x + s * 0.6, y, x + Math.sin(t * 8 + i) * s * 0.3, y - s * 1.6, c);
+    } else { // stars
+      const c = col(['#ffd23f', '#ffffff', '#e03a3e'][i % 3], a);
+      R.tri(x, y - s, x - s * 0.9, y + s * 0.65, x + s * 0.9, y + s * 0.65, c);
+      R.tri(x, y + s, x - s * 0.9, y - s * 0.45, x + s * 0.9, y - s * 0.45, c);
+    }
+  }
+}
+
 // The computer team's power hero (Venom, the Vipers' centre back). Not in the picker.
 export const RIVAL = {
   id: 'venom', name: 'Venom', nameHe: 'ארס',
@@ -130,7 +182,7 @@ export const TEMPLATE_LIST = Object.values(TEMPLATES);
 // The small in-game figure for a profile + template (wears the team kit; the template adds a detail).
 export function heroFromProfile(pr, tp) {
   return {
-    role: 'CB', pos: 'Centre back', name: pr.name, nameHe: pr.nameHe, build: 'normal', custom: true,
+    role: 'CB', pos: 'Centre back', name: pr.name, nameHe: pr.nameHe, build: 'normal', custom: true, kid: pr.id,
     skin: pr.skin, hair: pr.hair, style: pr.style === 'ponytail' ? 'pony' : pr.style, freckles: pr.freckles,
     acc: [...(pr.glasses ? ['glasses'] : []), ...tp.gameAcc],
     emblem: tp.gameEmblem,

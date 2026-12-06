@@ -7,7 +7,7 @@ import * as T from './toon.js';
 import { Input } from './input.js';
 import { Sound } from './audio.js';
 import { POWERS_ENABLED, ENERGY_MAX } from './powers.js';
-import { PROFILES, TEMPLATES, profileById, drawPortrait, kidHero } from './heroes.js';
+import { PROFILES, TEMPLATES, profileById, drawPortrait, kidHero, partyOf, drawParty } from './heroes.js';
 import { TVCam, makeFloor, renderTV } from './tv.js';
 import { ALL_TEAMS, HORNETS, teamById, opponentsOf, matchKits } from './clubs.js';
 
@@ -511,6 +511,9 @@ function frame(t) {
   }
   if (mode === 'pick') renderPick();
   excite = Math.max(0, excite - dt * 0.35);
+  if (party && (party.t += dt) > PARTY_LEN) party = null;
+  if (party && mode !== 'play' && mode !== 'paused') party = null;
+  document.body.classList.toggle('party', !!party);
   updateCamera(dt);
   render();
   if (mode !== 'menu' && mode !== 'pick') updateHUD();
@@ -522,11 +525,20 @@ function handleEvents() {
     if (!live) continue;
     switch (e.type) {
       case 'whistle': sound.whistle(e.n, e.short); break;
-      case 'goal':
+      case 'goal': {
         excite = 1;
         sound.crowd(e.team === 0 ? 0.55 : 0.3, 3);
         if (e.team === 0 && navigator.vibrate) try { navigator.vibrate([30, 40, 60]); } catch {}
+        // a kid scored: their own celebration fills the screen for a moment
+        const s = game.all.find((p) => p.id === e.scorer), kid = s && s.hero.kid;
+        if (kid) {
+          const pr = profileById(kid), pt = partyOf(kid);
+          party = { pr, tp: TEMPLATES[pr.power] || TEMPLATES.lightning, fx: pt.fx, t: 0 };
+          game.say('גול!', pt.text, 2.2, 'goal');
+          if (e.team === 0) sound.fanfare();
+        }
         break;
+      }
       case 'shot': sound.thud(0.5, 190); break;
       case 'pass': sound.thud(0.18, 240); break;
       case 'catch': sound.thud(0.12, 320); break;
@@ -584,6 +596,7 @@ const HINT = T.col('#ffd23f'), SOFT = T.col('#ffffff', 0.45);
 const trail = [];
 function render() {
   const g = game, b = g.ball;
+  if (party && !inMenusOrBreak()) { renderParty(); return; }
   if (g.splash > 0 && mode !== 'menu' && mode !== 'pick') { renderSplash(g.splash); return; }
   if (b.power && !b.owner && b.state !== 'dead') {
     trail.push({ x: b.x, y: b.y, z: b.z });
@@ -641,6 +654,18 @@ function render() {
     drawRuleDots(R, c);
     if (c.charging) drawAim(c);
   }
+  R.end();
+}
+
+// A kid's goal celebration: the kid in close-up (in their own power's costume), with their confetti.
+let party = null;
+const PARTY_LEN = 1.9;
+const inMenusOrBreak = () => mode === 'menu' || mode === 'pick' || mode === 'break';
+function renderParty() {
+  const c = R.canvas, k = party.t / PARTY_LEN;
+  R.begin(0, -0.75, (c.height / 5.4) * Math.min(1, 0.6 + party.t * 2.5), T.TP.clear);
+  drawPortrait(R, party.pr, party.tp, now, Math.min(1, party.t / 0.2));
+  drawParty(R, party.fx, now, k);
   R.end();
 }
 
@@ -752,6 +777,7 @@ function showBreak() {
 // Read-only handle for automated tests (tests/e2e.mjs).
 // for tests: look at the game, and replay the current match with some choices fixed (e.g. the power)
 window.handball = { get game() { return game; }, get mode() { return mode; }, get setup() { return setup; }, input,
+  get party() { return party && { kid: party.pr.id, fx: party.fx }; },
   replayWith(o) { Object.assign(setup, o); if (o.friends) setup.lineup = autoLineup(setup.friends, setup.keeper); startMatch(); } };
 
 boot();
