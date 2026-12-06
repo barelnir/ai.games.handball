@@ -119,8 +119,8 @@ function resize() {
 // Then you pick which of the kids play; the rest of the line-up is the Hornets' cartoon heroes.
 // At kick-off one of your kids is drawn to carry the special power, and the power is drawn too.
 const pick = { step: 'team', teams: [], kids: [], dirty: true };
-const POWER_KEYS = ['lightning', 'fire', 'muscle', 'ice', 'captain'];
-const POWER_ICON = { lightning: '⚡', fire: '🔥', muscle: '💪', ice: '❄', captain: '⭐' };
+const POWER_KEYS = ['lightning', 'fire', 'muscle', 'ice', 'captain', 'wind', 'magnet'];
+const POWER_ICON = { lightning: '⚡', fire: '🔥', muscle: '💪', ice: '❄', captain: '⭐', wind: '🌪', magnet: '🧲' };
 const kidIds = () => PROFILES.map((p) => p.id);
 const draw = (a) => a[(Math.random() * a.length) | 0];
 const teamOfSettings = () => teamById(settings.team) || HORNETS;

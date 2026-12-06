@@ -283,6 +283,12 @@ export class Game {
 
       let want = null;
       if (p.frozen > 0 && !p.gk) { p.vx *= 0.8; p.vy *= 0.8; continue; } // frozen in a block of ice
+      if (p.blown > 0) { // blown away by the wind power: flies off, slowing down
+        p.blown -= dt;
+        const k = Math.max(0, p.blown) / 0.8;
+        p.vx = p.blowVx * (0.3 + k * 0.7); p.vy = p.blowVy * (0.3 + k * 0.7);
+        continue;
+      }
       if (b.owner === p && p !== this.controlled) this.aiCarrier(p, dt);
       // your own player is never locked for a human: the joystick always works
       const locked = this.lock && this.lock.p === p && p !== this.controlled;
@@ -1047,7 +1053,7 @@ export class Game {
           b.tried.add(p);
           // your passes are hard to cut off (the magnet pulls the ball past defenders)
           const shield = b.lastTeam === this.opts.human ? 0.12 : 1;
-          if (Math.random() >= this.diffFor(p).intercept * shield * (b.z < 1.6 ? 1 : 0.5)) continue;
+          if (Math.random() >= this.diffFor(p).intercept * this.powers.mod(p, 'intercept') * shield * (b.z < 1.6 ? 1 : 0.5)) continue;
         }
       } else if (b.z > 1.3 + p.z) continue;
       if (d < r && d < bd) { bd = d; best = p; }

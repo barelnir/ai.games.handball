@@ -819,6 +819,28 @@ export function drawPowerBall(R, kind, x, y, z, t) {
     R.line(x - 0.08, sy, x + 0.08, sy, 0.012, col('#5fb6e8'));
     R.line(x, sy - 0.08, x, sy + 0.08, 0.012, col('#5fb6e8'));
     R.ellipse(x - 0.04, sy - 0.05, 0.035, 0.025, TP.highlight);
+  } else if (kind === 'wind') {
+    // gusts swirling around a pale ball
+    R.ellipse(x, sy, 0.32, 0.32, col('#c9fff3', 0.3));
+    for (let k = 0; k < 3; k++) {
+      const a0 = t * 9 + k * 2.09;
+      for (let i = 0; i < 5; i++) {
+        const a = a0 + i * 0.35, r = 0.17 + i * 0.03;
+        R.line(x + Math.cos(a) * r, sy + Math.sin(a) * r * 0.8, x + Math.cos(a + 0.35) * (r + 0.03), sy + Math.sin(a + 0.35) * (r + 0.03) * 0.8, 0.022, col('#ffffff', q(1 - i * 0.15)));
+      }
+    }
+    E(R, x, sy, 0.12, 0.12, col('#e9fffa'));
+    R.ellipse(x, sy, 0.08, 0.08, col('#7fe0cf'));
+    R.ellipse(x - 0.04, sy - 0.04, 0.035, 0.03, TP.highlight);
+  } else if (kind === 'magnet') {
+    // a red-and-blue ball with field rings pulling in
+    for (let k = 0; k < 2; k++) {
+      const f = 1 - ((t * 1.8 + k * 0.5) % 1);
+      R.ring(x, sy, 0.13 + f * 0.28, 0.13 + f * 0.28, 0.02, col(k ? '#ff5a6a' : '#8fb4ff', q(1 - f * 0.8)));
+    }
+    E(R, x, sy, 0.12, 0.12, col('#ff5a6a'));
+    R.rect(x + 0.06, sy, 0.06, 0.11, col('#4f7de8'));
+    R.ellipse(x - 0.04, sy - 0.05, 0.035, 0.03, TP.highlight);
   } else if (kind === 'power') {
     for (let k = 0; k < 2; k++) {
       const f = (t * 2.2 + k * 0.5) % 1;
@@ -872,6 +894,19 @@ export function drawPowerTrail(R, kind, trail, t) {
     for (let i = 0; i < n; i += 3) { // snow sparkles
       const p = trail[i], k = (i + 1) / n;
       R.ellipse(p.x + Math.sin(i * 1.9 + t * 3) * 0.15, sy(p) + Math.cos(i * 2.3) * 0.15, 0.03, 0.03, col('#ffffff', q(0.4 + k * 0.6)));
+    }
+  } else if (kind === 'wind') {
+    for (let i = 1; i < n; i++) {
+      const a = trail[i - 1], b = trail[i], k = i / n;
+      for (const o of [-1, 1]) {
+        const w = Math.sin(i * 0.9 + t * 12 + o) * 0.12 * o;
+        R.line(a.x, sy(a) + w, b.x, sy(b) + w, 0.035 * (0.3 + k), col(o > 0 ? '#ffffff' : '#7fe0cf', q(k)));
+      }
+    }
+  } else if (kind === 'magnet') {
+    for (let i = 0; i < n; i += 2) {
+      const p = trail[i], k = (i + 1) / n;
+      R.ellipse(p.x, sy(p), 0.03 + k * 0.05, 0.03 + k * 0.05, col(i % 4 ? '#ff5a6a' : '#8fb4ff', q(0.3 + k * 0.7)));
     }
   } else if (kind === 'power') {
     for (let i = 1; i < n; i++) {

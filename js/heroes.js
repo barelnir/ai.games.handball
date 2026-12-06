@@ -65,6 +65,8 @@ export const RIVAL = {
 //   unblockable  defenders can't block         freezeKeeper  keeper frozen for N seconds (no save)
 //   keeperSave   multiplier on the keeper's save chance
 //   teamSpeed / teamTime   whole team runs faster for teamTime seconds
+//   blowAway   rivals within N metres of the carrier are blown away (and slowed)
+//   teamCatch / teamIntercept   for teamTime seconds the team catches from further and cuts off more passes
 export const TEMPLATES = {
   lightning: {
     key: 'lightning', label: 'ברק', he: 'הברק', about: 'כדור ברק: השוער קופא',
@@ -105,6 +107,22 @@ export const TEMPLATES = {
     acc: ['cape'], cape: '#e03a3e', pose: 'ball', emblem: 'shield', gameEmblem: 'hex', gameAcc: ['cape'],
     ball: 'star', sound: 'fanfare',
     fx: { speed: 1.2, aim: 0.8, teamSpeed: 1.3, teamTime: 8 },
+  },
+  wind: {
+    key: 'wind', label: 'רוח', he: 'הרוח', about: 'כוח רוח: מעיף את היריבים',
+    title: (n) => `${n} הרוח!`, sub: 'סופת רוח!',
+    shirt: '#d9f4ec', trim: '#1f9e8a', bg: ['#0e5f57', '#56d6c0'], aura: '#c9fff3',
+    acc: ['swirl'], pose: 'double', emblem: 'swirl', gameEmblem: 'drop', gameAcc: [],
+    ball: 'wind', sound: 'whoosh',
+    fx: { speed: 1.6, aim: 0.5, keeperSave: 0.45, blowAway: 9 },
+  },
+  magnet: {
+    key: 'magnet', label: 'מגנט', he: 'המגנט', about: 'כוח מגנט: הכדור נמשך אליכם',
+    title: (n) => `${n} המגנט!`, sub: 'הכדור נמשך אליכם!',
+    shirt: '#6a2fb0', trim: '#ff5a6a', bg: ['#2a0f55', '#7a3fd0'], aura: '#e6c9ff',
+    acc: ['field'], pose: 'double', emblem: 'magnet', gameEmblem: 'diamond', gameAcc: [],
+    ball: 'magnet', sound: 'zap',
+    fx: { speed: 1.4, aim: 0.45, keeperSave: 0.4, teamCatch: 2.2, teamIntercept: 2.5, teamTime: 8 },
   },
 };
 export const TEMPLATE_LIST = Object.values(TEMPLATES);
@@ -154,6 +172,21 @@ export function drawPortrait(R, pr, v, t, intro = 1) {
     for (let i = 0; i < 10; i++) {
       const a = i * 0.63 + t * 0.4, r = 2.3 + (i % 3) * 0.25;
       snowflake(R, Math.cos(a) * r, -1.3 + Math.sin(a) * r * 0.8, 0.12 + (i % 2) * 0.06, col('#ffffff', 0.9));
+    }
+  }
+  if (v.acc.includes('swirl')) { // gusts of wind spiralling around the hero
+    for (let k = 0; k < 3; k++) {
+      const a0 = t * 2.5 + k * 2.09;
+      for (let i = 0; i < 14; i++) {
+        const a = a0 + i * 0.22, r = 1.7 + i * 0.07;
+        R.line(Math.cos(a) * r, -1.3 + Math.sin(a) * r * 0.75, Math.cos(a + 0.22) * (r + 0.07), -1.3 + Math.sin(a + 0.22) * (r + 0.07) * 0.75, 0.05 - i * 0.003, col('#ffffff', Math.round((0.9 - i * 0.05) * 10) / 10));
+      }
+    }
+  }
+  if (v.acc.includes('field')) { // magnet field lines pulling in
+    for (let k = 0; k < 3; k++) {
+      const f = 1 - ((t * 0.8 + k / 3) % 1), r = 1.8 + f * 1.2;
+      R.ring(0, -1.3, r, r * 0.8, 0.05, col(k % 2 ? '#ff5a6a' : '#8fb4ff', Math.round(f * 8) / 10));
     }
   }
   if (v.acc.includes('bolts')) {
@@ -429,6 +462,20 @@ function emblem(R, v, x, y, t) {
     snowflake(R, x, y, 0.42, c, 0.05);
   } else if (v.emblem === 'flame') {
     fireball(R, x, y, t, 0.6);
+  } else if (v.emblem === 'swirl') {
+    for (let i = 0; i < 16; i++) {
+      const a = i * 0.5, r = 0.06 + i * 0.026;
+      R.line(x + Math.cos(a) * r, y + Math.sin(a) * r, x + Math.cos(a + 0.5) * (r + 0.026), y + Math.sin(a + 0.5) * (r + 0.026), 0.06, c);
+    }
+  } else if (v.emblem === 'magnet') { // a horseshoe magnet with silver tips
+    R.ring(x, y + 0.05, 0.3, 0.3, 0.12, TP.ink);
+    R.ring(x, y + 0.05, 0.3, 0.3, 0.08, c);
+    R.rect(x, y - 0.17, 0.44, 0.22, col(v.shirt));
+    for (const s of [-1, 1]) {
+      R.rect(x + s * 0.3, y - 0.12, 0.08, 0.2, TP.ink, 0, 0.02);
+      R.rect(x + s * 0.3, y - 0.12, 0.05, 0.17, c);
+      R.rect(x + s * 0.3, y - 0.36, 0.05, 0.07, col('#e9eef5'));
+    }
   }
 }
 

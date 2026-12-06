@@ -90,6 +90,26 @@ export class PowerSystem {
         p.effects.push({ id: 'rally', t: fx.teamTime || 6, mods: { speed: fx.teamSpeed } });
       }
     }
+    if (fx.teamCatch) {
+      for (const p of team.players) {
+        if (!p.active) continue;
+        p.effects = p.effects.filter((e) => e.id !== 'magnet');
+        p.effects.push({ id: 'magnet', t: fx.teamTime || 8, mods: { catchRadius: fx.teamCatch, intercept: fx.teamIntercept || 1 } });
+      }
+    }
+    if (fx.blowAway) {
+      // a gust from the carrier: rivals nearby fly away (a player's team only briefly)
+      const secs = 1 - carrier.team === g.opts.human ? 0.45 : 0.8;
+      for (const p of g.teams[1 - carrier.team].players) {
+        if (!p.active || p.gk) continue;
+        let dx = p.x - carrier.x, dy = p.y - carrier.y;
+        const d = Math.hypot(dx, dy);
+        if (d > fx.blowAway) continue;
+        if (d < 0.01) { dx = 0; dy = 1; } else { dx /= d; dy /= d; }
+        const v = 11 - d * 0.6;
+        p.blown = secs; p.blowVx = dx * v; p.blowVy = dy * v; p.slowT = secs + 1;
+      }
+    }
     if (fx.freezeTeam) {
       // the computer's ice only holds you for 1.5 s, so you never feel stuck for long
       const secs = 1 - carrier.team === g.opts.human ? 1.5 : fx.freezeTeam;

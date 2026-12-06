@@ -258,7 +258,7 @@ await run('zoom', async () => {
 
 // ---------------------------------------------------------------- 4. POWER with real taps, every template
 await run('power', async () => {
-  const keys = ['lightning', 'fire', 'muscle', 'ice', 'captain'];
+  const keys = ['lightning', 'fire', 'muscle', 'ice', 'captain', 'wind', 'magnet'];
   for (let i = 0; i < keys.length; i++) {
     const P = await phone();
     const { page, t, errors } = P;

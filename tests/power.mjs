@@ -32,6 +32,7 @@ for (const tp of TEMPLATE_LIST) {
     const moved = opp.filter((p, i) => Math.hypot(p.x - pos[i][0], p.y - pos[i][1]) > 0.3).length;
     check(opp.every((p) => p.frozen > 0) && moved === 0, `${tp.label}: every rival is frozen and can't move`, `${moved} moved`);
   }
+  if (tp.fx.teamCatch) check(g.teams[0].players.filter((p) => p.active && g.powers.mod(p, 'catchRadius') > 2).length >= 6, `${tp.label}: the whole team catches from further`);
   if (tp.fx.teamSpeed) check(g.teams[0].players.filter((p) => p.effects.some((e) => e.id === 'rally')).length >= 5, `${tp.label}: the whole team gets the speed boost`);
   check(g.teams[0].energy < 10, `${tp.label}: the meter empties after use`);
   // refills fast: under 30 s
@@ -67,6 +68,39 @@ for (const tp of TEMPLATE_LIST) {
   }
   const need = tp.fx.freezeKeeper || tp.fx.unblockable || tp.fx.keeperSave || tp.fx.freezeTeam ? 0.4 : 0;
   check(goals >= N * need, `${tp.label}: powered shots score`, `${goals}/${N} vs hard keeper`);
+}
+
+// wind: rivals near the carrier are blown away from them
+{
+  const g = newGame({ power: 'wind' });
+  const c = g.teams[0].players.find((p) => p.role === 'CB');
+  g.setOwner(c);
+  g.teams[1].players.filter((p) => !p.gk).slice(0, 3).forEach((p, i) => { p.x = c.x + 2 + i; p.y = c.y - 1 + i; });
+  const near = g.teams[1].players.filter((p) => p.active && !p.gk && Math.hypot(p.x - c.x, p.y - c.y) < 9);
+  const d0 = near.map((p) => Math.hypot(p.x - c.x, p.y - c.y));
+  g.powers.start(c);
+  until(g, () => !(g.splash > 0));
+  step(g, 40);
+  const d1 = near.map((p) => Math.hypot(p.x - c.x, p.y - c.y));
+  const pushed = d1.filter((d, i) => d > d0[i] + 2).length;
+  check(near.length > 0 && pushed >= near.length - 1, 'wind: rivals near the carrier fly away', `${pushed}/${near.length} pushed 2 m+`);
+}
+// magnet: a rival pass is cut off more often
+{
+  let cut = [0, 0];
+  for (const power of [null, 'magnet']) {
+    for (let i = 0; i < 40; i++) {
+      const g = newGame({ power: power || 'muscle' });
+      if (power) { const c = g.teams[0].players.find((p) => p.role === 'CB'); g.setOwner(c); g.powers.start(c); until(g, () => !(g.splash > 0)); }
+      const from = g.teams[1].players.find((p) => p.role === 'LB'), to = g.teams[1].players.find((p) => p.role === 'RB');
+      const mid = g.teams[0].players.find((p) => p.role === 'CB');
+      from.x = 20; from.y = 4; to.x = 20; to.y = 16; mid.x = 20; mid.y = 10; mid.vx = mid.vy = 0;
+      g.setOwner(from); g.pass(from, to);
+      until(g, () => g.ball.state !== 'pass', 120);
+      if (g.ball.owner && g.ball.owner.team === 0) cut[power ? 1 : 0]++;
+    }
+  }
+  check(cut[1] > cut[0] && cut[1] >= 16, 'magnet: your team cuts off more rival passes', `${cut[0]}/40 without, ${cut[1]}/40 with the magnet`);
 }
 
 // every kid can lead the team, and the computer sometimes picks another kid
