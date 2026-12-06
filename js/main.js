@@ -133,6 +133,7 @@ function cleanSettings() {
   const pool = opponentsOf(settings.team);
   if (!pool.some((t) => t.id === settings.opponent)) rollOpponent(false);
   if (settings.oppKid && (settings.players.includes(settings.oppKid) || !kidIds().includes(settings.oppKid))) settings.oppKid = null;
+  if (!settings.players.includes(settings.keeper)) settings.keeper = null; // the keeper is one of the kids who play
 }
 // A new opponent from your team's group; sometimes a kid who isn't playing for you leads it.
 function rollOpponent(saveNow = true) {
@@ -146,9 +147,12 @@ function rollOpponent(saveNow = true) {
 // The power kid plays centre back; the other kids play left back, right back, line, left wing,
 // right wing and, when all seven kids play, in goal; the Hornets fill the other places.
 const FRIEND_SPOTS = ['LB', 'RB', 'PV', 'LW', 'RW', 'GK'];
-function autoLineup(friends) {
+// A kid picked as keeper (🧤) plays in goal.
+function autoLineup(friends, keeper = null) {
   const out = {};
-  friends.slice(0, FRIEND_SPOTS.length).forEach((k, i) => { out[FRIEND_SPOTS[i]] = kidHero(profileById(k)); });
+  if (keeper) out.GK = kidHero(profileById(keeper));
+  const spots = FRIEND_SPOTS.filter((r) => !out[r]);
+  friends.filter((k) => k !== keeper).slice(0, spots.length).forEach((k, i) => { out[spots[i]] = kidHero(profileById(k)); });
   for (const h of T.SQUADS[0].heroes) if (h.role !== 'CB' && !out[h.role]) out[h.role] = h;
   return out;
 }
@@ -188,10 +192,17 @@ function buildPick() {
   pick.kids = PROFILES.map((pr) => {
     const el = document.createElement('button');
     el.className = 'kid-card';
-    el.innerHTML = '<canvas aria-hidden="true"></canvas><b></b><small></small>';
+    el.innerHTML = '<span class="gk-toggle" role="button" aria-label="שוער">🧤</span><canvas aria-hidden="true"></canvas><b></b><small></small>';
     el.querySelector('b').textContent = pr.nameHe;
-    el.addEventListener('click', () => {
+    el.addEventListener('click', (e) => {
       const on = settings.players.includes(pr.id);
+      // the glove makes this kid the keeper (tap again: back on the court)
+      if (e.target.closest('.gk-toggle')) {
+        if (!on) settings.players = [...settings.players, pr.id];
+        settings.keeper = settings.keeper === pr.id ? null : pr.id;
+        cleanSettings(); save(); syncKids();
+        return;
+      }
       if (on && settings.players.length === 1) { $('#kidHint').textContent = 'צריך לפחות ילד אחד בקבוצה'; return; }
       settings.players = on ? settings.players.filter((k) => k !== pr.id) : [...settings.players, pr.id];
       cleanSettings(); save(); syncKids();
@@ -217,10 +228,12 @@ function syncKids() {
   const opp = teamById(settings.opponent);
   for (const k of pick.kids) {
     const on = settings.players.includes(k.pr.id);
+    const gk = on && settings.keeper === k.pr.id;
     k.el.classList.toggle('in', on);
-    k.el.querySelector('small').textContent = on ? '✓ משחק' : '＋ להוסיף';
+    k.el.classList.toggle('gk', gk);
+    k.el.querySelector('small').textContent = gk ? '🧤 שוער' : on ? '✓ משחק' : '＋ להוסיף';
   }
-  $('#kidHint').textContent = '🎲 בתחילת המשחק נגריל מי מקבל כוח מיוחד, ואיזה כוח';
+  $('#kidHint').textContent = '🎲 בתחילת המשחק נגריל מי מקבל כוח מיוחד · 🧤 הופך ילד לשוער';
   const withKid = settings.oppKid ? ` · עם ${profileById(settings.oppKid).nameHe}` : '';
   const oc = $('#oppChip');
   oc.textContent = `נגד ${opp.he}${withKid}` + (settings.team === 'hornets' ? '' : ' 🔀');
@@ -275,10 +288,13 @@ function startDemo() {
 let setup = null;
 function newMatch() {
   cleanSettings();
-  const captain = draw(settings.players), friends = settings.players.filter((k) => k !== captain);
+  // the power kid plays centre back, so it is never the keeper (unless the keeper is the only kid)
+  const field = settings.players.filter((k) => k !== settings.keeper);
+  const keeper = field.length ? settings.keeper : null;
+  const captain = draw(field.length ? field : settings.players), friends = settings.players.filter((k) => k !== captain);
   setup = {
     team: settings.team, opponent: settings.opponent, oppKid: settings.oppKid,
-    captain, friends, lineup: autoLineup(friends),
+    captain, friends, keeper, lineup: autoLineup(friends, keeper),
     power: draw(POWER_KEYS), oppPower: draw(POWER_KEYS),
   };
   settings.played = true; save();
@@ -736,6 +752,6 @@ function showBreak() {
 // Read-only handle for automated tests (tests/e2e.mjs).
 // for tests: look at the game, and replay the current match with some choices fixed (e.g. the power)
 window.handball = { get game() { return game; }, get mode() { return mode; }, get setup() { return setup; }, input,
-  replayWith(o) { Object.assign(setup, o); if (o.friends) setup.lineup = autoLineup(setup.friends); startMatch(); } };
+  replayWith(o) { Object.assign(setup, o); if (o.friends) setup.lineup = autoLineup(setup.friends, setup.keeper); startMatch(); } };
 
 boot();

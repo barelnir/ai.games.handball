@@ -248,6 +248,12 @@ body:not(.touch) #stick { display: none; }
 .kid-card.in canvas { filter: none; }
 .kid-card.in b { color: var(--ink); }
 .kid-card.in small { color: var(--hornet); }
+.kid-card { position: relative; }
+/* the glove: make this kid the keeper */
+.gk-toggle { position: absolute; top: 4px; inset-inline-end: 4px; width: 30px; height: 30px; display: grid; place-items: center; border-radius: 50%; border: 2px solid var(--line); background: rgba(9, 15, 23, 0.85); font-size: 16px; line-height: 1; opacity: 0.55; z-index: 1; }
+.kid-card.gk .gk-toggle { opacity: 1; border-color: #3ccf74; background: #0e3b22; box-shadow: 0 0 0 3px rgba(60, 207, 116, 0.35); }
+.kid-card.gk { border-color: #3ccf74; }
+.kid-card.gk small { color: #3ccf74; }
 .kid-hint { margin: 6px 0 0; text-align: center; color: var(--muted); font-size: 14px; font-weight: 700; }
 .kid-foot { display: flex; align-items: center; justify-content: center; gap: 10px; flex-wrap: wrap; margin-top: 10px; }
 .chip { border: 2px solid var(--outline); border-radius: 999px; background: rgba(19, 32, 47, 0.92); padding: 8px 14px; font-weight: 800; font-size: 15px; }

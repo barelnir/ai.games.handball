@@ -527,6 +527,39 @@ await run('match', async () => {
   await page.close();
 });
 
+// ---------------------------------------------------------------- the glove: a kid in goal
+await run('keeper', async () => {
+  const P = await phone();
+  const { page, t, errors } = P;
+  await page.goto(url); await ready(page);
+  await t.tapEl('#play'); await wait(page, 300);
+  await t.tapEl('#teamCards .lu-card:visible', 0); await wait(page, 300);
+  // only אמה, איתן and אייל play, and אמה goes in goal
+  for (const n of ['רפל', 'רוי', 'כהן', 'אליה']) await t.tapEl(`.kid-card:has-text("${n}")`);
+  await t.tapEl('.kid-card:has-text("אמה") .gk-toggle');
+  check((await page.textContent('.kid-card:has-text("אמה") small')).includes('שוער'), 'the glove makes a kid the keeper', await page.textContent('.kid-card:has-text("אמה") small'));
+  check(await page.locator('.kid-card.gk').count() === 1, 'one keeper at a time');
+  await page.screenshot({ path: `${out}/50-keeper-pick.png` });
+  for (let i = 0; i < 3; i++) {
+    await t.tapEl('#go');
+    await page.waitForFunction(() => handball.mode === 'play', null, { timeout: 10000 });
+    const g = await G(page, () => { const g = handball.game, by = (r) => g.teams[0].players.find((p) => p.role === r).hero.nameHe; return { gk: by('GK'), cb: by('CB'), all: g.teams[0].players.map((p) => p.hero.nameHe) }; });
+    check(g.gk === 'אמה' && g.cb !== 'אמה' && ['איתן', 'אייל'].includes(g.cb) && g.all.includes('איתן') && g.all.includes('אייל'), `match ${i + 1}: אמה in goal, the power kid on the court`, `GK ${g.gk}, CB ${g.cb}`);
+    await t.tapEl('#btnPause'); await t.tapEl('#toMenu'); await wait(page, 300);
+    await t.tapEl('#play'); await wait(page, 300); await t.tapEl('#teamCards .lu-card:visible', 0); await wait(page, 300);
+  }
+  await page.screenshot({ path: `${out}/51-keeper-match.png` });
+  // tap the glove again: אמה is back on the court, the Hornets' keeper is in goal
+  await t.tapEl('.kid-card:has-text("אמה") .gk-toggle');
+  check(await page.locator('.kid-card.gk').count() === 0 && (await page.textContent('.kid-card:has-text("אמה") small')).includes('משחק'), 'tap the glove again: back on the court');
+  await t.tapEl('#go');
+  await page.waitForFunction(() => handball.mode === 'play', null, { timeout: 10000 });
+  const gk = await G(page, () => handball.game.teams[0].players.find((p) => p.role === 'GK').hero.nameHe);
+  check(gk !== 'אמה', 'without a glove the keeper is a Hornet', gk);
+  check(errors.length === 0, 'no errors with the keeper', errors.join(' | '));
+  await page.close();
+});
+
 // ---------------------------------------------------------------- a new version arrives by itself
 await run('update', async () => {
   // a stamped copy of the site, like the deploy makes, served on its own little server
